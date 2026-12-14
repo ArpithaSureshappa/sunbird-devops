@@ -28273,8 +28273,8 @@ kong_apis:
 
 
   - name: ltiLineItem
-    uris: "{{ ciosIntegration_prefix }}/lti/ags/lineitems/{contentId}/lineitem/scores"
-    upstream_url: "{{ cios_content_service_url }}/ciosIntegration/lti/ags/lineitems/{contentId}/lineitem/scores"
+    uris: "{{ ciosIntegration_prefix }}/lti/ags/lineitems"
+    upstream_url: "{{ cios_content_service_url }}/ciosIntegration/lti/ags/lineitems"
     strip_uri: true
     plugins:
       - name: cors
