@@ -181,6 +181,7 @@ knowledge_centre_prefix: /knowledge/centre
 external_training_prefix: /externaltraining
 storage_prefix: /storage
 peersurvey_prefix: /peersurvey
+rts_service_prefix: /rts
 peer_validation_prefix: /peervalidation
 badge_generate_prefix: /badge
 support_portal_prefix: /supportportal
@@ -271,6 +272,7 @@ ai_itsm_aurora_service_url: "http://aurora-igot-ticketing-service:4020"
 cb_ext_scorm_validation_service_url : "http://cb-ext-scorm-validation:7001"
 cb_ext_form_service_url: "http://cb-ext-form-service:8099"
 cb_ext_survey_service_url: "http://cb-ext-survey-service:8099"
+cb_ext_rts_service_url: "http://cb-ext-rts-service:8080"
 cb_org_hierarchy_service_url: "http://cb-org-hierarchy-service:8888"
 
 premium_consumer_rate_limits:
@@ -28269,9 +28271,10 @@ kong_apis:
       - name: request-size-limiting
         config.allowed_payload_size: "{{ small_request_size_limit }}"
 
+
   - name: ltiLineItem
-    uris: "{{ ciosIntegration_prefix }}/lti/ags/lineitems/1/lineitem/scores"
-    upstream_url: "{{ cios_content_service_url }}/ciosIntegration/lti/ags/lineitems/1/lineitem/scores"
+    uris: "{{ ciosIntegration_prefix }}/lti/ags/lineitems/lineitem/scores"
+    upstream_url: "{{ cios_content_service_url }}/ciosIntegration/lti/ags/lineitems/lineitem/scores"
     strip_uri: true
     plugins:
       - name: cors
@@ -28284,18 +28287,126 @@ kong_apis:
         config.allowed_payload_size: "{{ medium_request_size_limit }}"
 
 
-
-  - name: ltiLineItems
-    uris: "{{ ciosIntegration_prefix }}/lti/ags/lineitems"
-    upstream_url: "{{ cios_content_service_url }}/ciosIntegration/lti/ags/lineitems"
+  - name: ltiDeepLinkingInitiate
+    uris: "{{ ciosIntegration_prefix }}/lti/deeplinking/initiate"
+    upstream_url: "{{ cios_content_service_url }}/ciosIntegration/lti/deeplinking/initiate"
     strip_uri: true
     plugins:
+      - name: jwt
+      - name: cors
+      - "{{ statsd_pulgin }}"
+      - name: rate-limiting
+        config.policy: local
+        config.hour: "{{ small_rate_limit_per_hour }}"
+        config.limit_by: ip
+      - name: request-size-limiting
+        config.allowed_payload_size: "{{ small_rate_limit_per_hour }}"
+
+  - name: ltiContentCiosOnBoardV2
+    uris: "{{ cios_prefix }}/v2/onboardContent"
+    upstream_url: "{{ cb_pores_service_url }}/cios/v2/onboardContent"
+    strip_uri: true
+    plugins:
+      - name: jwt
+      - name: cors
+      - "{{ statsd_pulgin }}"
+      - name: acl
+        config.whitelist:
+          - 'contentUpdate'
+      - name: rate-limiting
+        config.policy: local
+        config.hour: "{{ medium_rate_limit_per_hour }}"
+        config.limit_by: credential
+      - name: request-size-limiting
+        config.allowed_payload_size: "{{ medium_request_size_limit }}"
+
+  - name: cbPlanV4AdminUserDictionary
+    uris: "{{ cb_plan_prefix }}/v4/admin/user/dictionary"
+    upstream_url: "{{ cb_ext_course_service_url }}/cbplan/v4/admin/user/dictionary"
+    strip_uri: true
+    plugins:
+      - name: jwt
+      - name: cors
+      - "{{ statsd_pulgin }}"
+      - name: acl
+        config.whitelist:
+          - 'dataAccess'
+      - name: rate-limiting
+        config.policy: local
+        config.hour: "{{ medium_rate_limit_per_hour }}"
+        config.limit_by: credential
+      - name: request-size-limiting
+        config.allowed_payload_size: "{{ small_request_size_limit }}"
+
+  - name: orgHierarchyAdminHierarchyInfo
+    uris: "{{ org_service_prefix }}/v2/hierarchy/admin/hierarchy-info"
+    upstream_url: "{{ cb_org_hierarchy_service_url }}/org/v2/hierarchy/admin/hierarchy-info"
+    strip_uri: true
+    plugins:
+      - name: jwt
       - name: cors
       - "{{ statsd_pulgin }}"
       - name: rate-limiting
         config.policy: local
         config.hour: "{{ medium_rate_limit_per_hour }}"
-        config.limit_by: ip
+        config.limit_by: credential
       - name: request-size-limiting
-        config.allowed_payload_size: "{{ medium_request_size_limit }}"
+        config.allowed_payload_size: "{{ small_request_size_limit }}"
 
+  - name: rtsProgramQuestionGroup
+    # one interaction of a program: GET /rts/v1/program/{programId}/question-group/{groupId}?sessionId= (read);
+    # the rest of the path after the prefix is passed on (strip_uri), as for the other id-based routes
+    uris: "{{ rts_service_prefix }}/v1/program"
+    upstream_url: "{{ cb_ext_rts_service_url }}/rts/v1/program"
+    strip_uri: true
+    plugins:
+      - name: jwt
+      - name: cors
+      - "{{ statsd_pulgin }}"
+      - name: acl
+        config.whitelist:
+          - 'contentCreate'
+      - name: rate-limiting
+        config.policy: local
+        config.hour: "{{ medium_rate_limit_per_hour }}"
+        config.limit_by: credential
+      - name: request-size-limiting
+        config.allowed_payload_size: "{{ small_request_size_limit }}"
+
+  - name: rtsCreateQuestionGroup
+    uris: "{{ rts_service_prefix }}/v1/question-group"
+    upstream_url: "{{ cb_ext_rts_service_url }}/rts/v1/question-group"
+    strip_uri: true
+    plugins:
+      - name: jwt
+      - name: cors
+      - "{{ statsd_pulgin }}"
+      - name: acl
+        config.whitelist:
+          - 'contentCreate'
+      - name: rate-limiting
+        config.policy: local
+        config.hour: "{{ medium_rate_limit_per_hour }}"
+        config.limit_by: credential
+      - name: request-size-limiting
+        config.allowed_payload_size: "{{ small_request_size_limit }}"
+
+  - name: rtsValidate
+    # LAUNCH / JOIN of a live interaction: POST /rts/v1/live-interaction/connect (action in the body);
+    # called by coordinators, trainers and learners, so a learner group, not contentCreate
+    uris: "{{ rts_service_prefix }}/v1/live-interaction"
+    upstream_url: "{{ cb_ext_rts_service_url }}/rts/v1/live-interaction"
+    strip_uri: true
+    plugins:
+      - name: jwt
+      - name: cors
+      - "{{ statsd_pulgin }}"
+      - name: acl
+        config.whitelist:
+          - 'courseAccess'
+      - name: rate-limiting
+        config.policy: local
+        config.hour: "{{ medium_rate_limit_per_hour }}"
+        config.limit_by: credential
+      - name: request-size-limiting
+        config.allowed_payload_size: "{{ small_request_size_limit }}"

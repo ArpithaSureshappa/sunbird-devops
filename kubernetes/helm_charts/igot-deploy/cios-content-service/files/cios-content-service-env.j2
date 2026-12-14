@@ -102,7 +102,8 @@ cdac.partner.code=CDAC21
 cdac.scheduler.cron=0 */2 * * * *
 cdac.scheduler.enabled=false
 
-sso.url={{keycloak_url}}/auth
+sso.admin.url={{keycloak_url}}/auth
+sso.url=https://{{ domain_name }}/auth/
 sso.realm={{ keycloak_sso_realm }}
 sso.username={{sunbird_sso_username}}
 sso.password={{keycloak_admin_password}}
@@ -123,3 +124,6 @@ harvard.partner.code={{ harvard_partner_code }}
 harvard.allowed.file.extensions=.xlsx,.xls,.csv
 
 sso.config.read.api=/admin/realms/sunbird/clients/
+
+accesstoken.publickey.basepath=/keys/
+kafka.topic.lti.course.progress.report={{env}}.lti.course.progress.report
